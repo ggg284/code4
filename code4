@@ -1,0 +1,84 @@
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy.io import wavfile
+
+# Cargar los archivos de audio
+fs_guitar, guitar_signal = wavfile.read('Audio01.wav')  # Cargar la guitarra
+fs_piano, piano_signal = wavfile.read('Audio02.wav')  # Cargar el piano
+
+# Si los archivos son estéreo (2 canales), los convertimos a mono promediando los dos canales
+if len(guitar_signal.shape) > 1:
+    guitar_signal = guitar_signal.mean(axis=1)  # Convertir guitarra a mono
+
+if len(piano_signal.shape) > 1:
+    piano_signal = piano_signal.mean(axis=1)  # Convertir piano a mono
+
+# Duración de la señal en segundos
+duracion1 = len(guitar_signal) / fs_guitar
+duracion2 = len(piano_signal) / fs_piano
+
+# Frecuencia de muestreo adecuada (fs1 = 44100 Hz, cumple con Nyquist)
+fs1 = 44100  # Frecuencia de muestreo adecuada (ya es la original)
+
+# Frecuencia de muestreo inadecuada (fs2 = 22050 Hz, no cumple con Nyquist, genera aliasing)
+fs2 = 22050  # Frecuencia de muestreo inadecuada
+
+# Muestreo adecuado para guitarra y piano (fs1)
+t_fs1_guitar = np.linspace(0, duracion1, len(guitar_signal))
+t_fs1_piano = np.linspace(0, duracion2, len(piano_signal))
+
+# Muestreo inadecuado para guitarra y piano (fs2)
+t_fs2_guitar = np.linspace(0, duracion1, int(duracion1 * fs2))  # Ajustamos el tamaño al número de muestras a fs2
+t_fs2_piano = np.linspace(0, duracion2, int(duracion2 * fs2))  # Ajustamos el tamaño al número de muestras a fs2
+
+# Aseguramos que las señales muestreadas inadecuadamente tengan el mismo tamaño que las señales originales
+guitar_fs1 = guitar_signal[:len(t_fs1_guitar)]  # Cortar al tamaño adecuado
+piano_fs1 = piano_signal[:len(t_fs1_piano)]  # Cortar al tamaño adecuado
+
+# Señales muestreadas inadecuadamente (fs2)
+guitar_fs2 = np.interp(t_fs2_guitar, np.linspace(0, duracion1, len(guitar_signal)), guitar_signal)  # Interpolación para ajustar tamaño
+piano_fs2 = np.interp(t_fs2_piano, np.linspace(0, duracion2, len(piano_signal)), piano_signal)  # Interpolación para ajustar tamaño
+
+# Graficamos las señales
+plt.figure(figsize=(12, 12))
+
+# Guitarra Original vs Muestreo adecuado vs Muestreo inadecuado
+plt.subplot(4, 1, 1)
+plt.plot(t_fs1_guitar, guitar_signal, label='Guitarra Original (sin aliasing)')
+plt.title("Guitarra Original")
+plt.xlabel("Tiempo [s]")
+plt.ylabel("Amplitud")
+plt.legend()
+
+plt.subplot(4, 1, 2)
+plt.stem(t_fs1_guitar, guitar_fs1, 'r', markerfmt='ro', basefmt=" ")
+plt.title("Guitarra Muestreada Adecuadamente (fs1 = 44100 Hz)")
+plt.xlabel("Tiempo [s]")
+plt.ylabel("Amplitud")
+plt.legend(["Muestras"])
+
+plt.subplot(4, 1, 3)
+plt.stem(t_fs2_guitar, guitar_fs2, 'g', markerfmt='go', basefmt=" ")
+plt.title("Guitarra Muestreada Inadecuadamente (fs2 = 22050 Hz, Aliasing)")
+plt.xlabel("Tiempo [s]")
+plt.ylabel("Amplitud")
+plt.legend(["Muestras"])
+
+# Piano Original vs Muestreo adecuado vs Muestreo inadecuado
+plt.subplot(4, 1, 4)
+plt.plot(t_fs1_piano, piano_signal, label='Piano Original (sin aliasing)')
+plt.title("Piano Original")
+plt.xlabel("Tiempo [s]")
+plt.ylabel("Amplitud")
+plt.legend()
+
+plt.tight_layout()
+plt.show()
+
+# Guardamos las señales como archivos WAV para escuchar los efectos
+# Se utiliza un rango de 16-bit para los archivos WAV
+wavfile.write('guitar_muestreada_fs1.wav', fs1, np.int16(guitar_fs1 / np.max(np.abs(guitar_fs1)) * 32767))
+wavfile.write('guitar_muestreada_fs2.wav', fs2, np.int16(guitar_fs2 / np.max(np.abs(guitar_fs2)) * 32767))
+
+wavfile.write('piano_muestreada_fs1.wav', fs1, np.int16(piano_fs1 / np.max(np.abs(piano_fs1)) * 32767))
+wavfile.write('piano_muestreada_fs2.wav', fs2, np.int16(piano_fs2 / np.max(np.abs(piano_fs2)) * 32767))
